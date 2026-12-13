@@ -52,8 +52,8 @@ export function utilizationBand(u: number): Band {
 export function scoreBand(score: number): Band {
   if (score >= 800) return { key: 'exceptional', label: 'Exceptional', level: 'good' };
   if (score >= 740) return { key: 'very-good', label: 'Very good', level: 'good' };
-  if (score >= 670) return { key: 'good', label: 'Good', level: 'warning' };
-  if (score >= 580) return { key: 'fair', label: 'Fair', level: 'serious' };
+  if (score >= 670) return { key: 'good', label: 'Good', level: 'good' };
+  if (score >= 580) return { key: 'fair', label: 'Fair', level: 'warning' };
   return { key: 'poor', label: 'Poor', level: 'critical' };
 }
 

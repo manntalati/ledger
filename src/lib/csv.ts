@@ -1,10 +1,23 @@
-// CSV import (bank / card exports) and export.
+// CSV parsing (for imports) and export.
 
 import type { Account, Category, Transaction } from './types';
-import { parseAmount, centsToInput } from './money';
+import { centsToInput } from './money';
 
-/** RFC 4180-ish parser: quoted fields, escaped quotes, commas/newlines inside quotes, CRLF. */
-export function parseCSV(text: string): string[][] {
+/** Guess the delimiter from the first lines: tab (pasted tables), semicolon (EU exports) or comma. */
+export function detectDelimiter(text: string): ',' | '\t' | ';' {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 10);
+  // The most of a delimiter on any one line (a title line above the table has none).
+  const count = (ch: string) => Math.max(0, ...lines.map((l) => l.split(ch).length - 1));
+  const tabs = count('\t');
+  const semis = count(';');
+  const commas = count(',');
+  if (tabs > 0 && tabs >= commas) return '\t';
+  if (semis > commas) return ';';
+  return ',';
+}
+
+/** RFC 4180-ish parser: quoted fields, escaped quotes, delimiters/newlines inside quotes, CRLF. */
+export function parseCSV(text: string, delimiter: string = detectDelimiter(text)): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -19,8 +32,8 @@ export function parseCSV(text: string): string[][] {
           i++;
         } else inQuotes = false;
       } else field += ch;
-    } else if (ch === '"') inQuotes = true;
-    else if (ch === ',') {
+    } else if (ch === '"' && field === '') inQuotes = true;
+    else if (ch === delimiter) {
       row.push(field);
       field = '';
     } else if (ch === '\n' || ch === '\r') {
@@ -34,95 +47,6 @@ export function parseCSV(text: string): string[][] {
   row.push(field);
   if (row.some((f) => f.trim() !== '')) rows.push(row);
   return rows;
-}
-
-export interface ColumnMap {
-  date: number;
-  description: number;
-  amount: number | null;
-  debit: number | null;
-  credit: number | null;
-  category: number | null;
-}
-
-export function detectColumns(header: string[]): ColumnMap | null {
-  const h = header.map((x) => x.trim().toLowerCase());
-  const find = (...res: RegExp[]) => {
-    for (const re of res) {
-      const i = h.findIndex((x) => re.test(x));
-      if (i >= 0) return i;
-    }
-    return -1;
-  };
-  const date = find(/^(transaction |trans\.? |posting |post )?date$/, /date/);
-  const description = find(/^description$/, /description/, /merchant/, /payee/, /^name$/, /memo/, /details/);
-  const amount = find(/^amount$/, /amount/);
-  const debit = find(/^debit/, /withdrawal/, /money out/);
-  const credit = find(/^credit$/, /^credit /, /deposit/, /money in/);
-  const category = find(/^category$/);
-  if (date < 0 || description < 0 || (amount < 0 && debit < 0)) return null;
-  return {
-    date,
-    description,
-    amount: amount >= 0 ? amount : null,
-    debit: debit >= 0 ? debit : null,
-    credit: credit >= 0 && credit !== amount ? credit : null,
-    category: category >= 0 ? category : null,
-  };
-}
-
-/** Accepts 2026-12-01, 12/01/2026, 12/1/26, 12-01-2026, 2026/12/01. Returns null if unparseable. */
-export function parseDate(s: string): string | null {
-  const t = s.trim();
-  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
-  if (m) return iso(+m[1], +m[2], +m[3]);
-  m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
-  if (m) {
-    let y = +m[3];
-    if (y < 100) y += 2000;
-    return iso(y, +m[1], +m[2]);
-  }
-  return null;
-}
-
-function iso(y: number, m: number, d: number): string | null {
-  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
-export interface RawRow {
-  date: string;
-  description: string;
-  /** Signed cents exactly as the file shows it (debit/credit columns folded into one: debit negative). */
-  signed: number;
-  bankCategory?: string;
-}
-
-export function extractRows(rows: string[][], map: ColumnMap): RawRow[] {
-  const out: RawRow[] = [];
-  for (const r of rows) {
-    const date = parseDate(r[map.date] ?? '');
-    const description = (r[map.description] ?? '').trim();
-    if (!date || !description) continue;
-    let signed: number | null = null;
-    if (map.amount != null) signed = parseAmount(r[map.amount] ?? '');
-    if (signed == null && (map.debit != null || map.credit != null)) {
-      const d = map.debit != null ? parseAmount(r[map.debit] ?? '') : null;
-      const c = map.credit != null ? parseAmount(r[map.credit] ?? '') : null;
-      if (d) signed = -Math.abs(d);
-      else if (c) signed = Math.abs(c);
-    }
-    if (signed == null || signed === 0) continue;
-    out.push({ date, description, signed, bankCategory: map.category != null ? r[map.category]?.trim() : undefined });
-  }
-  return out;
-}
-
-/** Most banks export spending as negative numbers; some card issuers (e.g. Discover) as positive. */
-export function guessPurchasesNegative(rows: RawRow[]): boolean {
-  let neg = 0;
-  for (const r of rows) if (r.signed < 0) neg++;
-  return neg >= rows.length / 2;
 }
 
 export function dedupeKey(t: Pick<Transaction, 'date' | 'amount' | 'description' | 'accountId'>): string {

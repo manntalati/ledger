@@ -188,7 +188,7 @@ export function TxSheet({ tx, preset, onClose }: { tx?: Transaction; preset?: Pa
               Suggestion:{' '}
               <button
                 className="link"
-                style={{ color: 'var(--accent)', fontWeight: 600 }}
+                style={{ color: 'var(--accent-text)', fontWeight: 600 }}
                 onClick={() => {
                   setCategoryId(top.categoryId);
                   setTouched(true);
@@ -209,6 +209,7 @@ export function TxSheet({ tx, preset, onClose }: { tx?: Transaction; preset?: Pa
               <button
                 key={c.id}
                 className="cat-option"
+                style={{ ['--cat' as string]: `var(--${c.color})` }}
                 aria-pressed={categoryId === c.id}
                 onClick={() => {
                   setCategoryId(c.id);
@@ -277,7 +278,7 @@ export function TxSheet({ tx, preset, onClose }: { tx?: Transaction; preset?: Pa
           <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
         </label>
       ) : (
-        <button className="small" style={{ color: 'var(--accent)', marginBottom: 14 }} onClick={() => setShowNote(true)}>
+        <button className="small" style={{ color: 'var(--accent-text)', marginBottom: 14 }} onClick={() => setShowNote(true)}>
           + Add note
         </button>
       )}

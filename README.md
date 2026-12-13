@@ -6,7 +6,22 @@ A personal expense tracker that installs on your phone's home screen. It works o
 - **See where money goes.** A monthly breakdown by category, needs vs wants, a month-by-month trend, top places and biggest purchases.
 - **Know what to cut.** Budgets per category, a month-end projection, and a “What to rein in” list. That list flags categories that are over budget, on pace to go over, or well above your own 3-month average, and estimates what you'd save.
 - **Build credit.** Track each card's limit, statement day and due day. You get overall and per-card utilization, due-date warnings, the exact amount to pay before the statement closes to report under 10% or 30%, and a score log with a chart.
-- **The basics.** Custom categories with emoji, colors, budgets and keywords. Multiple accounts (checking, cash, savings, cards). Recurring bills and paychecks that post themselves. Search and filters. Bank CSV import with de-duplication. JSON backup/restore and CSV export. Light and dark mode.
+- **Bring your history.** Import from your old Claude artifact, a spreadsheet, or a bank/card CSV (see below). Re-importing skips what's already in.
+- **The basics.** Custom categories with emoji, budgets and keywords, each in its own pastel color. Multiple accounts (checking, cash, savings, cards). Recurring bills and paychecks that post themselves. Search and filters. JSON backup/restore and CSV export. Light and dark mode.
+
+## Moving your data in
+
+**Settings → Import data** (also on the welcome screen). Paste or pick a file; you see a preview and can change any mapping before anything is saved, and you can undo right after.
+
+**From a Claude artifact.** Artifact data can't be read from outside the artifact, so ask it to hand the data over:
+
+1. Open the Claude chat that has your old ledger artifact.
+2. Send it the message shown on the import screen (there's a Copy button). It asks Claude to add an **Export data** button that copies all saved entries, categories and budgets as JSON.
+3. Tap that button in the artifact, come back to Ledger, and tap **Paste**.
+
+The importer doesn't need a particular layout. It finds the entries anywhere in the JSON (arrays, id-keyed objects, month buckets, storage dumps whose values are JSON strings), reads loose field names (`amount`/`cost`/`price`/`amountCents`, `date`/`createdAt`/epoch timestamps/"Dec 2, 2026", `category`/`categoryId`/`tag`, `type`/`isIncome`, `paymentMethod`/`account`), and maps your categories onto Ledger's by name and synonym ("Food" → Dining & Coffee, "Transportation" → Transport & Gas). Categories with no match are created with an unused color and their budget.
+
+**From a bank or card.** Download a CSV from the account's activity page and pick it. Comma, tab and semicolon files work, as do debit/credit columns and either sign convention. Card payments are recorded as a transfer from checking (or skipped), not as spending.
 
 ## Use it on your phone
 
@@ -40,7 +55,7 @@ Import the repo. Build command `npm run build`, output directory `dist`. Leave `
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests (analytics, credit math, classifier, CSV, database)
+npm test           # unit tests (analytics, credit math, classifier, importer, CSV, database)
 npm run build      # production build in dist/
 npm run preview    # serve the production build (service worker included)
 ```
@@ -56,7 +71,9 @@ Open the dev server on your phone (same Wi-Fi) with `npm run dev -- --host`.
 | Pure analytics: budgets, month-end projection, trends, “what to cut” | `src/lib/insights.ts` |
 | Credit: balances, utilization, statement/due cycles, action plan | `src/lib/credit.ts` |
 | Auto-categorization | `src/lib/classifier.ts`, `src/lib/merchants.ts` |
-| CSV import/export | `src/lib/csv.ts` |
+| Import (any JSON or CSV shape → plan → write) | `src/lib/importer.ts`, `src/sheets/ImportSheet.tsx` |
+| CSV parsing/export | `src/lib/csv.ts` |
+| Theme and the 16-color pastel category palette | `src/styles/app.css` |
 | Screens and sheets | `src/screens/*`, `src/sheets/*` |
 | Charts (hand-rolled SVG) | `src/components/Charts.tsx` |
 

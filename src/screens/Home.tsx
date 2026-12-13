@@ -51,7 +51,6 @@ export function Home() {
       emoji: s.category.emoji,
       color: `var(--${s.category.color})`,
       value: s.spent,
-      darkInk: s.category.color === 'c4',
     }));
     if (rest > 0) out.push({ key: 'other', name: 'Everything else', color: 'var(--c0)', value: rest });
     return out;
@@ -70,7 +69,7 @@ export function Home() {
       <TopBar title="Ledger" right={<SettingsButton />} />
       <MonthSwitcher />
 
-      <div className="card">
+      <div className="card hero">
         <div className="hero-label">{a.isCurrent ? `Spent so far in ${monthLabel(month, true).split(' ')[0]}` : `Spent in ${monthLabel(month, true)}`}</div>
         <div className="hero-value">{fmt0(a.spent)}</div>
         {a.totalBudget > 0 && (
@@ -194,7 +193,8 @@ export function Home() {
                 value={s.spent}
                 max={s.budget!}
                 size="thin"
-                level={s.status === 'over' ? 'critical' : s.status === 'at-risk' ? 'warning' : 'accent'}
+                color={`var(--${s.category.color})`}
+                level={s.status === 'over' ? 'critical' : undefined}
                 label={`${s.category.name} budget`}
               />
               <div className="sub">
@@ -316,9 +316,9 @@ function Welcome() {
           <li>
             <span className="grow">
               <b>Already have history?</b>
-              <div className="small muted">Import a CSV export from your bank or card site.</div>
+              <div className="small muted">Bring over your old Claude artifact’s data, a spreadsheet, or a bank CSV.</div>
               <button className="btn small" style={{ marginTop: 8 }} onClick={() => openSheet({ kind: 'import' })}>
-                Import CSV
+                Import data
               </button>
             </span>
           </li>

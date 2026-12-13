@@ -221,13 +221,7 @@ export async function exportBackup(): Promise<BackupFile> {
   };
 }
 
-export function validateBackup(x: unknown): x is BackupFile {
-  if (!x || typeof x !== 'object') return false;
-  const b = x as BackupFile;
-  if (b.app !== 'ledger' || b.version !== 1 || !b.data) return false;
-  const d = b.data;
-  return [d.transactions, d.categories, d.accounts].every(Array.isArray);
-}
+export { validateBackup } from '../lib/backup';
 
 /** Replace everything with the backup's contents. */
 export async function restoreBackup(b: BackupFile) {
@@ -247,6 +241,35 @@ export async function restoreBackup(b: BackupFile) {
     await db.scores.bulkPut(b.data.scores ?? []);
     await db.settings.bulkPut(b.data.settings ?? []);
   });
+}
+
+/** Write an import plan in one go; returns an undo that takes it all back out. */
+export async function applyImport(plan: {
+  transactions: Transaction[];
+  newCategories: Category[];
+  newAccounts: Account[];
+  budgetUpdates: { id: string; budget: number }[];
+}): Promise<() => Promise<void>> {
+  const before = new Map<string, number | null | undefined>();
+  await db.transaction('rw', [db.transactions, db.categories, db.accounts], async () => {
+    await db.categories.bulkAdd(plan.newCategories);
+    await db.accounts.bulkAdd(plan.newAccounts);
+    for (const u of plan.budgetUpdates) {
+      const c = await db.categories.get(u.id);
+      if (!c) continue;
+      before.set(u.id, c.budget);
+      await db.categories.update(u.id, { budget: u.budget });
+    }
+    await db.transactions.bulkAdd(plan.transactions);
+  });
+  return async () => {
+    await db.transaction('rw', [db.transactions, db.categories, db.accounts], async () => {
+      await db.transactions.bulkDelete(plan.transactions.map((t) => t.id));
+      await db.categories.bulkDelete(plan.newCategories.map((c) => c.id));
+      await db.accounts.bulkDelete(plan.newAccounts.map((a) => a.id));
+      for (const [id, budget] of before) await db.categories.update(id, { budget: budget ?? null });
+    });
+  };
 }
 
 export async function wipeAll() {

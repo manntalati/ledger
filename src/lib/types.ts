@@ -25,9 +25,26 @@ export interface Transaction {
 
 export type CategoryKind = 'expense' | 'income';
 
-/** Categorical color slot, rendered through CSS variables so light/dark each get a tuned step. */
-export type ColorSlot = 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'c7' | 'c8';
-export const COLOR_SLOTS: ColorSlot[] = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'];
+/**
+ * Categorical color slot, rendered through CSS variables so light and dark mode each get a tuned
+ * pastel step. Slots 1-8 are the validated core set (distinct for color-blind readers too); 9-16
+ * extend it so every default category gets its own color.
+ */
+export type ColorSlot =
+  | 'c1' | 'c2' | 'c3' | 'c4' | 'c5' | 'c6' | 'c7' | 'c8'
+  | 'c9' | 'c10' | 'c11' | 'c12' | 'c13' | 'c14' | 'c15' | 'c16';
+export const COLOR_SLOTS: ColorSlot[] = [
+  'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10', 'c11', 'c12', 'c13', 'c14', 'c15', 'c16',
+];
+
+/** First color not used by another active category of the same kind (least-used if all are taken). */
+export function nextFreeColor(categories: { color: ColorSlot; kind: CategoryKind; archived?: boolean }[], kind: CategoryKind): ColorSlot {
+  const counts = new Map<ColorSlot, number>(COLOR_SLOTS.map((c) => [c, 0]));
+  for (const c of categories) if (c.kind === kind && !c.archived) counts.set(c.color, (counts.get(c.color) ?? 0) + 1);
+  let best: ColorSlot = COLOR_SLOTS[0];
+  for (const slot of COLOR_SLOTS) if ((counts.get(slot) ?? 0) < (counts.get(best) ?? 0)) best = slot;
+  return best;
+}
 
 export interface Category {
   id: string;

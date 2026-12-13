@@ -88,6 +88,7 @@ export function Meter({
   ticks = [],
   size,
   label,
+  color,
 }: {
   value: number;
   max: number;
@@ -95,9 +96,12 @@ export function Meter({
   ticks?: number[];
   size?: 'thin' | 'thick';
   label?: string;
+  /** Fill color (e.g. a category's); a warning/critical level still wins. */
+  color?: string;
 }) {
   const ratio = max > 0 ? Math.max(0, value / max) : 0;
-  const fill = level && level !== 'accent' ? `var(--${level})` : 'var(--accent)';
+  const alarm = level === 'warning' || level === 'serious' || level === 'critical';
+  const fill = alarm ? `var(--${level})` : color ?? (level && level !== 'accent' ? `var(--${level})` : 'var(--accent)');
   return (
     <div
       className={`meter ${size ?? ''}`}
@@ -146,7 +150,7 @@ export function AlertRow({
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag className="alert" data-level={level} onClick={onClick}>
-      <span className={`icon ${level === 'warning' ? 'dark-ink' : ''}`}>
+      <span className="icon">
         <Icon name={LEVEL_ICON[level]} size={16} stroke={2.5} />
       </span>
       <span className="grow">
@@ -159,8 +163,8 @@ export function AlertRow({
 
 export function CatAvatar({ category, fallback = '❔' }: { category?: Category | null; fallback?: string }) {
   return (
-    <span className="avatar" style={{ ['--cat' as string]: category ? `var(--${category.color})` : 'transparent' }}>
-      <span style={{ position: 'relative', zIndex: 1 }}>{category?.emoji ?? fallback}</span>
+    <span className="avatar" style={{ ['--cat' as string]: category ? `var(--${category.color})` : 'var(--c0)' }}>
+      {category?.emoji ?? fallback}
     </span>
   );
 }

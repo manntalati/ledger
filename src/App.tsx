@@ -36,6 +36,11 @@ function Shell() {
     const theme = (settings.theme as string) || 'system';
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
+    // Keep the browser/status bar color in step with a theme picked in Settings.
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+      const forDark = m.media.includes('dark');
+      m.content = theme === 'system' ? (forDark ? '#121214' : '#f7f6f3') : theme === 'dark' ? '#121214' : '#f7f6f3';
+    });
   }, [settings.theme]);
 
   const [top, sub] = route.split('/');

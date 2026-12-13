@@ -66,7 +66,7 @@ function SettingsHome() {
         <NavRow icon="repeat" title="Recurring" subtitle={`${recurring.filter((r) => r.active).length} active`} onClick={() => navigate('settings/recurring')} />
       </div>
       <div className="card flush">
-        <NavRow icon="upload" title="Import bank CSV" subtitle="Bulk-add transactions from a bank export" onClick={() => openSheet({ kind: 'import' })} />
+        <NavRow icon="upload" title="Import data" subtitle="From your Claude artifact, a spreadsheet or a bank CSV" onClick={() => openSheet({ kind: 'import' })} />
         <NavRow icon="download" title="Backup & data" subtitle="Back up, restore, export to CSV" onClick={() => navigate('settings/data')} />
       </div>
 

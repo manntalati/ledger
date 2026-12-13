@@ -43,6 +43,14 @@ export interface ColumnDatum {
   label: string;
   value: number;
   detail?: React.ReactNode;
+  /** Stacked parts, bottom first (they should sum to value). */
+  segments?: { key: string; color: string; value: number }[];
+}
+
+export interface LegendItem {
+  key: string;
+  name: string;
+  color: string;
 }
 
 export function ColumnChart({
@@ -52,6 +60,7 @@ export function ColumnChart({
   selected,
   onSelect,
   ariaLabel,
+  legend,
 }: {
   data: ColumnDatum[];
   reference?: { value: number; label: string } | null;
@@ -59,6 +68,7 @@ export function ColumnChart({
   selected: string | null;
   onSelect: (key: string) => void;
   ariaLabel: string;
+  legend?: LegendItem[];
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const padL = 40;
@@ -71,7 +81,7 @@ export function ColumnChart({
   const max = ticks[ticks.length - 1];
   const y = (v: number) => padT + plotH - (v / max) * plotH;
   const band = plotW / Math.max(1, data.length);
-  const colW = Math.min(24, band * 0.62);
+  const colW = Math.min(24, band * 0.58);
   const sel = data.find((d) => d.key === selected) ?? null;
 
   return (
@@ -89,13 +99,28 @@ export function ColumnChart({
           const cx = padL + band * i + band / 2;
           const h = Math.max(d.value > 0 ? 2 : 0, (d.value / max) * plotH);
           const isSel = d.key === selected;
+          const dim = selected == null || isSel ? 1 : 0.4;
+          // Stacked: each part sits on the one below with a 2px surface gap; only the top end is rounded.
+          let acc = 0;
+          const parts = (d.segments ?? []).filter((s) => s.value > 0);
           return (
             <g key={d.key}>
-              <path
-                d={colPath(cx - colW / 2, y(0) - h, colW, h)}
-                fill="var(--accent)"
-                opacity={selected == null || isSel ? 1 : 0.38}
-              />
+              {parts.length ? (
+                parts.map((s, j) => {
+                  const y0 = y(acc);
+                  acc += s.value;
+                  const y1 = y(acc);
+                  const top = j === parts.length - 1;
+                  const segH = Math.max(1, y0 - y1 - (top ? 0 : 2));
+                  return top ? (
+                    <path key={s.key} d={colPath(cx - colW / 2, y1, colW, segH)} fill={s.color} opacity={dim} />
+                  ) : (
+                    <rect key={s.key} x={cx - colW / 2} y={y1 + 2} width={colW} height={segH} fill={s.color} opacity={dim} />
+                  );
+                })
+              ) : (
+                <path d={colPath(cx - colW / 2, y(0) - h, colW, h)} fill="var(--c1)" opacity={dim} />
+              )}
               <text x={cx} y={height - 6} textAnchor="middle" style={isSel ? { fill: 'var(--text)', fontWeight: 600 } : undefined}>
                 {d.label}
               </text>
@@ -128,6 +153,16 @@ export function ColumnChart({
           </g>
         )}
       </svg>
+      {legend && legend.length > 1 && (
+        <div className="chart-legend">
+          {legend.map((l) => (
+            <span key={l.key} className="chart-legend-item" style={{ ['--k' as string]: l.color }}>
+              <span className="key" />
+              {l.name}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="tooltip-line">
         {sel ? (
           sel.detail ?? (
@@ -220,7 +255,7 @@ export function LineChart({
             </g>
           ))}
         {points.length > 1 && (
-          <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={d} fill="none" stroke="var(--c1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         )}
         {points.length > 1 && active != null && (
           <line className="grid" x1={x(active)} x2={x(active)} y1={padT} y2={padT + plotH} />
@@ -231,7 +266,7 @@ export function LineChart({
             cx={x(i)}
             cy={y(p.value)}
             r={i === active ? 5 : 4}
-            fill="var(--accent)"
+            fill="var(--c1)"
             stroke="var(--surface)"
             strokeWidth={2}
           />
@@ -264,47 +299,39 @@ export interface ShareDatum {
   emoji?: string;
   color: string; // CSS color, e.g. var(--c3)
   value: number;
-  darkInk?: boolean;
 }
 
-/** Tall segmented bar: one whole split into parts, share printed inside when it fits, legend below. */
+/** One whole split into parts: a slim segmented bar, then a legend with each part's share and amount. */
 export function ShareBar({ data, total, onPick }: { data: ShareDatum[]; total: number; onPick?: (key: string) => void }) {
   if (total <= 0) return null;
+  const pctOf = (v: number) => {
+    const p = (v / total) * 100;
+    return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`;
+  };
   return (
     <div>
-      <div className="sharebar" role="img" aria-label={data.map((d) => `${d.name} ${Math.round((d.value / total) * 100)}%`).join(', ')}>
+      <div className="sharebar" role="img" aria-label={data.map((d) => `${d.name} ${pctOf(d.value)}`).join(', ')}>
         {data
           .filter((d) => d.value > 0)
-          .map((d) => {
-            const share = d.value / total;
-            return (
-              <div
-                key={d.key}
-                className={`seg ${d.darkInk ? 'dark-ink' : ''}`}
-                style={{ flexGrow: d.value, flexBasis: 0, background: d.color }}
-                title={`${d.name}: ${fmt0(d.value)} (${Math.round(share * 100)}%)`}
-              >
-                {share >= 0.11 ? `${Math.round(share * 100)}%` : ''}
-              </div>
-            );
-          })}
+          .map((d) => (
+            <div
+              key={d.key}
+              className="seg"
+              style={{ flexGrow: d.value, flexBasis: 0, background: d.color }}
+              title={`${d.name}: ${fmt0(d.value)} (${pctOf(d.value)})`}
+            />
+          ))}
       </div>
       <div className="legend">
         {data.map((d) => (
-          <button
-            key={d.key}
-            className="legend-row"
-            style={{ ['--k' as string]: d.color, textAlign: 'left' }}
-            onClick={() => onPick?.(d.key)}
-          >
+          <button key={d.key} className="legend-row" style={{ ['--k' as string]: d.color }} onClick={() => onPick?.(d.key)}>
             <span className="key" />
             <span className="grow ellipsis">
               {d.emoji ? `${d.emoji} ` : ''}
               {d.name}
             </span>
-            <span className="num" style={{ fontWeight: 600 }}>
-              {fmt0(d.value)}
-            </span>
+            <span className="share num">{pctOf(d.value)}</span>
+            <span className="num amt">{fmt0(d.value)}</span>
           </button>
         ))}
       </div>

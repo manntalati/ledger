@@ -15,16 +15,17 @@ const svg = (glyphScale = 1, rounded = true) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2f8cf0"/>
-      <stop offset="1" stop-color="#1757ac"/>
+      <stop offset="0" stop-color="#e9ecfb"/>
+      <stop offset="0.55" stop-color="#f4eefb"/>
+      <stop offset="1" stop-color="#fcebe1"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="${rounded ? 112 : 0}" fill="url(#bg)"/>
   <g transform="translate(256 256) scale(${glyphScale}) translate(-256 -256)">
-    <rect x="118" y="276" width="64" height="118" rx="14" fill="#ffffff" opacity="0.55"/>
-    <rect x="224" y="206" width="64" height="188" rx="14" fill="#ffffff" opacity="0.78"/>
-    <rect x="330" y="128" width="64" height="266" rx="14" fill="#ffffff"/>
-    <rect x="104" y="414" width="304" height="16" rx="8" fill="#ffffff" opacity="0.9"/>
+    <rect x="118" y="270" width="72" height="124" rx="22" fill="#5bc4a3"/>
+    <rect x="220" y="196" width="72" height="198" rx="22" fill="#ef996c"/>
+    <rect x="322" y="122" width="72" height="272" rx="22" fill="#8499e9"/>
+    <rect x="108" y="420" width="296" height="16" rx="8" fill="#2b2a28"/>
   </g>
 </svg>`;
 

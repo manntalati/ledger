@@ -43,7 +43,7 @@ export function Activity() {
         title="Activity"
         right={
           <>
-            <button className="icon-btn" aria-label="Import CSV" onClick={() => openSheet({ kind: 'import' })}>
+            <button className="icon-btn" aria-label="Import data" onClick={() => openSheet({ kind: 'import' })}>
               <Icon name="upload" size={21} />
             </button>
             <SettingsButton />

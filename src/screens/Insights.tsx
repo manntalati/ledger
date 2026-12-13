@@ -19,6 +19,17 @@ export function Insights() {
   const start = addMonths(month, -(period - 1));
   const range = useMemo(() => rangeByCategory(txs, start, month), [txs, start, month]);
   const series = useMemo(() => monthlySeries(txs, month, period === 12 ? 12 : 6), [txs, month, period]);
+  // Monthly columns stacked by the 5 biggest categories in view; the rest fold into "Other".
+  const stackCats = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const p of series) for (const [k, v] of p.byCategory) totals.set(k, (totals.get(k) ?? 0) + v);
+    return [...totals.entries()]
+      .filter(([k]) => k !== 'uncategorized' && catMap.has(k))
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, 5)
+      .map(([k]) => catMap.get(k)!);
+  }, [series, catMap]);
+  const restOf = (p: (typeof series)[number]) => p.spent - stackCats.reduce((sum, c) => sum + (p.byCategory.get(c.id) ?? 0), 0);
 
   const periodSpent = range.txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const periodIncome = range.txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
@@ -152,7 +163,8 @@ export function Insights() {
                 max={rowMax}
                 size="thin"
                 ticks={period === 1 && r.budget ? [r.budget] : []}
-                level={r.status === 'over' ? 'critical' : r.status === 'at-risk' ? 'warning' : 'accent'}
+                color={r.cat ? `var(--${r.cat.color})` : 'var(--c0)'}
+                level={r.status === 'over' ? 'critical' : undefined}
                 label={r.cat?.name}
               />
               <div className="sub">
@@ -190,6 +202,10 @@ export function Insights() {
             key: p.month,
             label: monthLabel(p.month),
             value: p.spent,
+            segments: [
+              ...stackCats.map((c) => ({ key: c.id, color: `var(--${c.color})`, value: p.byCategory.get(c.id) ?? 0 })),
+              { key: 'other', color: 'var(--c0)', value: restOf(p) },
+            ],
             detail: (
               <>
                 <b>{monthLabelWithYear(p.month)}</b> · spent {fmt0(p.spent)} · income {fmt0(p.income)}
@@ -199,6 +215,10 @@ export function Insights() {
           reference={budgetRef ?? avgRef}
           selected={selCol ?? month}
           onSelect={setSelCol}
+          legend={[
+            ...stackCats.map((c) => ({ key: c.id, name: c.name, color: `var(--${c.color})` })),
+            ...(series.some((p) => restOf(p) > 0) ? [{ key: 'other', name: 'Other', color: 'var(--c0)' }] : []),
+          ]}
         />
       </div>
 

@@ -27,7 +27,7 @@ export function Credit() {
       <TopBar title="Credit" right={<SettingsButton />} />
 
       {cards.length > 0 && (
-        <div className="card">
+        <div className="card hero">
           <div className="hero-label">Overall utilization</div>
           <div className="row" style={{ alignItems: 'baseline', gap: 12 }}>
             <div className="hero-value">{overall.utilization != null ? pct(overall.utilization) : '–'}</div>

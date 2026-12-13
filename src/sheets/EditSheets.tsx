@@ -3,7 +3,7 @@ import { Sheet, Toggle, accountLabel } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { useData, useUI } from '../state';
 import type { Account, AccountType, Category, CategoryKind, ColorSlot, CreditScore, Frequency, Recurring } from '../lib/types';
-import { COLOR_SLOTS } from '../lib/types';
+import { COLOR_SLOTS, nextFreeColor } from '../lib/types';
 import {
   saveCategory,
   removeCategory,
@@ -27,7 +27,8 @@ const EMOJIS = [
 ];
 
 const SLOT_NAMES: Record<ColorSlot, string> = {
-  c1: 'Blue', c2: 'Orange', c3: 'Aqua', c4: 'Yellow', c5: 'Pink', c6: 'Green', c7: 'Violet', c8: 'Red',
+  c1: 'Periwinkle', c2: 'Peach', c3: 'Sky', c4: 'Rose', c5: 'Butter', c6: 'Mint', c7: 'Lavender', c8: 'Pistachio',
+  c9: 'Orchid', c10: 'Sage', c11: 'Iris', c12: 'Coral', c13: 'Aqua', c14: 'Apricot', c15: 'Blush', c16: 'Olive',
 };
 
 export function CategorySheet({ category, categoryKind, onClose }: { category?: Category; categoryKind?: CategoryKind; onClose: () => void }) {
@@ -36,8 +37,9 @@ export function CategorySheet({ category, categoryKind, onClose }: { category?: 
   const editing = !!category;
   const [name, setName] = useState(category?.name ?? '');
   const [emoji, setEmoji] = useState(category?.emoji ?? '📦');
-  const [color, setColor] = useState<ColorSlot>(category?.color ?? COLOR_SLOTS[categories.length % 8]);
   const [kind, setKind] = useState<CategoryKind>(category?.kind ?? categoryKind ?? 'expense');
+  const [color, setColor] = useState<ColorSlot>(category?.color ?? nextFreeColor(categories, category?.kind ?? categoryKind ?? 'expense'));
+  const sharing = categories.filter((c) => c.id !== category?.id && !c.archived && c.kind === kind && c.color === color);
   const [budget, setBudget] = useState(category?.budget ? centsToInput(category.budget) : '');
   const [essential, setEssential] = useState(category?.essential ?? false);
   const [keywords, setKeywords] = useState((category?.keywords ?? []).join(', '));
@@ -128,6 +130,10 @@ export function CategorySheet({ category, categoryKind, onClose }: { category?: 
               onClick={() => setColor(s)}
             />
           ))}
+        </div>
+        <div className="hint">
+          {SLOT_NAMES[color]}
+          {sharing.length ? ` · also used by ${sharing.map((c) => c.name).join(', ')}` : ''}
         </div>
       </div>
       {kind === 'expense' && (

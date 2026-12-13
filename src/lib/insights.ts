@@ -34,6 +34,8 @@ export interface MonthPoint {
   month: string;
   spent: number;
   income: number;
+  /** Spending per category id ('uncategorized' for none). */
+  byCategory: Map<string, number>;
 }
 
 export function monthlySeries(txs: Transaction[], endMonth: string, n: number): MonthPoint[] {
@@ -44,11 +46,15 @@ export function monthlySeries(txs: Transaction[], endMonth: string, n: number): 
     const list = byMonth.get(month) ?? [];
     let spent = 0;
     let income = 0;
+    const cats = new Map<string, number>();
     for (const t of list) {
-      if (t.type === 'expense') spent += t.amount;
-      else if (t.type === 'income') income += t.amount;
+      if (t.type === 'expense') {
+        spent += t.amount;
+        const k = t.categoryId ?? 'uncategorized';
+        cats.set(k, (cats.get(k) ?? 0) + t.amount);
+      } else if (t.type === 'income') income += t.amount;
     }
-    out.push({ month, spent, income });
+    out.push({ month, spent, income, byCategory: cats });
   }
   return out;
 }

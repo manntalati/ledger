@@ -4,7 +4,7 @@ import { addMonthsToDate, nextDayOfMonth, prevDayOfMonth, daysInMonth, addMonths
 import { HeuristicClassifier, normalize, looksLikeCardPayment } from '../src/lib/classifier';
 import { analyzeMonth, monthlySeries, projectMonth, topMerchants } from '../src/lib/insights';
 import { accountBalances, cardStatuses, creditActions, overallUtilization, payToReach, utilizationBand } from '../src/lib/credit';
-import { detectColumns, extractRows, guessPurchasesNegative, parseCSV, parseDate, toCSV } from '../src/lib/csv';
+import { parseCSV, detectDelimiter, toCSV } from '../src/lib/csv';
 import { occurrencesThrough, monthlyEquivalent } from '../src/lib/recurring';
 import { defaultCategories, defaultAccounts } from '../src/db/seed';
 import type { Account, Category, Recurring, Transaction } from '../src/lib/types';
@@ -236,33 +236,14 @@ describe('credit', () => {
 });
 
 describe('csv', () => {
-  it('parses quoted CSV and detects bank columns', () => {
-    const text = 'Transaction Date,Post Date,Description,Category,Type,Amount,Memo\r\n' +
-      '12/01/2026,12/02/2026,"CHIPOTLE, ONLINE",Food & Drink,Sale,-12.45,\r\n' +
-      '12/03/2026,12/03/2026,AUTOMATIC PAYMENT - THANK YOU,,Payment,250.00,\r\n';
-    const rows = parseCSV(text);
+  it('parses quoted CSV, CRLF and other delimiters', () => {
+    const rows = parseCSV('Date,Description,Amount\r\n12/01/2026,"CHIPOTLE, ONLINE",-12.45\r\n12/03/2026,"Say ""hi""",5\r\n');
     expect(rows).toHaveLength(3);
-    expect(rows[1][2]).toBe('CHIPOTLE, ONLINE');
-    const map = detectColumns(rows[0])!;
-    expect(map.date).toBe(0);
-    expect(map.description).toBe(2);
-    expect(map.amount).toBe(5);
-    const raw = extractRows(rows.slice(1), map);
-    expect(raw).toEqual([
-      { date: '2026-12-01', description: 'CHIPOTLE, ONLINE', signed: -1245, bankCategory: 'Food & Drink' },
-      { date: '2026-12-03', description: 'AUTOMATIC PAYMENT - THANK YOU', signed: 25000, bankCategory: '' },
-    ]);
-    expect(guessPurchasesNegative(raw)).toBe(true);
-  });
-
-  it('handles debit/credit columns and date formats', () => {
-    const rows = parseCSV('Date,Description,Debit,Credit\n2026-12-01,Kroger,45.10,\n2026-12-02,Payroll,,1200.00\n');
-    const map = detectColumns(rows[0])!;
-    const raw = extractRows(rows.slice(1), map);
-    expect(raw.map((r) => r.signed)).toEqual([-4510, 120000]);
-    expect(parseDate('1/5/26')).toBe('2026-01-05');
-    expect(parseDate('2026/01/05')).toBe('2026-01-05');
-    expect(parseDate('garbage')).toBeNull();
+    expect(rows[1][1]).toBe('CHIPOTLE, ONLINE');
+    expect(rows[2][1]).toBe('Say "hi"');
+    expect(detectDelimiter('Date\tAmount\n')).toBe('\t');
+    expect(detectDelimiter('Datum;Betrag;Text, mit Komma\n')).toBe(';');
+    expect(parseCSV('a;b\n1;2')[1]).toEqual(['1', '2']);
   });
 
   it('exports CSV with escaping', () => {

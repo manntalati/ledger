@@ -134,6 +134,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onHash = () => {
       setRoute(readRoute());
+      setSheets([]); // e.g. Android back gesture: don't leave a sheet floating over the next screen
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', onHash);

@@ -13,9 +13,62 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Ledger</title>
+    <script>
+      // Apply a theme picked in Settings before anything draws, so a dark launch never flashes light.
+      try {
+        var t = localStorage.getItem('ledger:theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <style>
+      /* Startup colors and the stuck-start screen: must work even if the app's own CSS never loads. */
+      html { --boot-bg: #f7f6f3; --boot-fg: #2b2a28; background: var(--boot-bg); }
+      @media (prefers-color-scheme: dark) { html:not([data-theme='light']) { --boot-bg: #121214; --boot-fg: #ecebe8; } }
+      html[data-theme='dark'] { --boot-bg: #121214; --boot-fg: #ecebe8; }
+      #boot-stuck[hidden] { display: none; }
+      #boot-stuck {
+        position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 6px; padding: 32px; text-align: center;
+        background: var(--boot-bg); color: var(--boot-fg);
+        font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      #boot-stuck p { margin: 0; max-width: 300px; opacity: 0.7; }
+      #boot-stuck p:first-child { font-size: 19px; font-weight: 650; opacity: 1; }
+      #boot-stuck button {
+        margin-top: 18px; height: 50px; width: 100%; max-width: 300px; border: 0; border-radius: 16px;
+        font: inherit; font-weight: 600; background: var(--boot-fg); color: var(--boot-bg);
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-stuck" role="alert" hidden>
+      <p>Ledger didn't open</p>
+      <p>Something got stuck while it was starting. Reloading usually fixes it.</p>
+      <button type="button" onclick="location.reload()">Reload</button>
+    </div>
+    <script>
+      // Start-up watchdog. If the app hasn't drawn its data after 10s (a script failed to load, or the
+      // phone's storage hung), reload once by itself; if that already happened in the last minute,
+      // show a Reload button instead of a blank page. The app calls __ledgerStarted() once it's up.
+      (function () {
+        var started = false;
+        window.__ledgerStarted = function () {
+          started = true;
+          var el = document.getElementById('boot-stuck');
+          if (el) el.hidden = true;
+        };
+        setTimeout(function () {
+          if (started) return;
+          var key = 'ledger:recoveryReloadAt', last = 0;
+          try { last = Number(sessionStorage.getItem(key) || 0); } catch (e) {}
+          if (Date.now() - last > 60000) {
+            try { sessionStorage.setItem(key, String(Date.now())); location.reload(); return; } catch (e) {}
+          }
+          document.getElementById('boot-stuck').hidden = false;
+        }, 10000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

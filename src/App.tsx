@@ -9,6 +9,9 @@ import { TxSheet } from './sheets/TxSheet';
 import { AccountSheet, CategorySheet, RecurringSheet, ScoreSheet } from './sheets/EditSheets';
 import { ImportSheet } from './sheets/ImportSheet';
 import { Icon } from './components/Icon';
+import { ErrorBoundary, ErrorScreen } from './components/ErrorScreen';
+import { Sheet as SheetFrame } from './components/ui';
+import { isStorageError } from './db/health';
 
 export default function App() {
   return (
@@ -29,13 +32,31 @@ const TABS = [
 ] as const;
 
 function Shell() {
-  const { ready, settings } = useData();
-  const { route, navigate, sheets, closeSheet, openSheet, toast } = useUI();
+  const { ready, settings, recoverStorage } = useData();
+  const { route, navigate, sheets, closeSheet, openSheet, toast, showToast } = useUI();
+
+  // A save or delete that hit a dropped storage connection: say so instead of silently doing nothing.
+  useEffect(() => {
+    const onRejection = (e: PromiseRejectionEvent) => {
+      if (!isStorageError(e.reason)) return;
+      e.preventDefault();
+      showToast("That didn't go through. Try again in a second.");
+      recoverStorage(e.reason);
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+  }, [showToast, recoverStorage]);
 
   useEffect(() => {
     const theme = (settings.theme as string) || 'system';
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
+    // index.html applies this before anything loads, so a dark-theme launch doesn't flash light.
+    try {
+      localStorage.setItem('ledger:theme', theme);
+    } catch {
+      /* private mode: the theme still applies once data loads */
+    }
     // Keep the browser/status bar color in step with a theme picked in Settings.
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
       const forDark = m.media.includes('dark');
@@ -64,7 +85,11 @@ function Shell() {
 
   return (
     <>
-      <main className="app">{ready ? screen : null}</main>
+      <main className="app">
+        <ErrorBoundary resetKey={route} fallback={(error, retry) => <ErrorScreen error={error} onRetry={retry} />}>
+          {ready ? screen : null}
+        </ErrorBoundary>
+      </main>
       <nav className="tabbar" aria-label="Main">
         <div className="tabbar-inner">
           {TABS.map((t, i) =>
@@ -82,7 +107,16 @@ function Shell() {
         </div>
       </nav>
       {sheets.map((s, i) => (
-        <SheetView key={i} sheet={s} onClose={closeSheet} />
+        <ErrorBoundary
+          key={i}
+          fallback={(error) => (
+            <SheetFrame title="Something went wrong" onClose={closeSheet}>
+              <ErrorScreen error={error} onRetry={closeSheet} retryLabel="Close" />
+            </SheetFrame>
+          )}
+        >
+          <SheetView sheet={s} onClose={closeSheet} />
+        </ErrorBoundary>
       ))}
       {toast && (
         <div className="toast" role="status" key={toast.id}>
